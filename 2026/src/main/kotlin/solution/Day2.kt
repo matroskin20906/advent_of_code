@@ -14,20 +14,20 @@ class Day2: Solution {
 
     private fun Char.nextStep(next: Char) = weights.getValue(this).getValue(next)
 
-    override fun partOne(lines: List<String>) =
-        parse(lines)
-            .fold('r' to 0) { (prev, sum), char ->
-                char to (sum + prev.nextStep(char))
-            }
-            .second
-            .toString()
+    private fun String.calculateDistance() = this
+        .fold('r' to 0) { (prev, sum), char ->
+            char to (sum + prev.nextStep(char))
+        }
+        .second
 
-    override fun partTwo(lines: List<String>) = partOne(
-    listOf(
-            parse(lines)
-                .toList()
-                .sortedByDescending { 'r'.nextStep(it) }
-                .joinToString("")
-        )
-    )
+    override fun partOne(lines: List<String>) = parse(lines)
+        .calculateDistance()
+        .toString()
+
+    override fun partTwo(lines: List<String>) = parse(lines)
+        .toList()
+        .sortedByDescending { 'r'.nextStep(it) }
+        .joinToString("")
+        .calculateDistance()
+        .toString()
 }
