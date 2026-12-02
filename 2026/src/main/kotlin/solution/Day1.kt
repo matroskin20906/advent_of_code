@@ -10,10 +10,12 @@ class Day1: Solution {
     override fun partOne(lines: List<String>) = readInput(lines)
             .sortedBy { (_, value) -> -value }
             .take(3).map { (k, _) -> k }
-            .reduce { a, b -> a * b }.toString()
+            .reduce { a, b -> a * b }
+            .toString()
 
     override fun partTwo(lines: List<String>) = readInput(lines)
             .sortedBy { (_, value) -> value }
             .take(3).map { (k, _) -> k }
-            .reduce { a, b -> a * b }.toString()
+            .reduce { a, b -> a * b }
+            .toString()
 }
