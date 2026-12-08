@@ -1,0 +1,35 @@
+package org.example.solution
+
+class Day8: Solution {
+    class Password(seed: String, val start: Int, val length: Int) {
+        var seed: String = seed
+            private set
+
+        fun appendSeed(toAppend: String) {
+            seed += toAppend
+        }
+    }
+
+    private fun parse(lines: List<String>) = Password(
+        lines[0].substringAfter("Seed:").trim(),
+        lines[1].substringAfter("Password start:").trim().toInt(),
+        lines[2].substringAfter("Password length:").trim().toInt(),
+    )
+
+    override fun partOne(lines: List<String>): String {
+        val password = parse(lines)
+        var n = 0;
+        while (password.seed.length < password.start + password.length) {
+            val substr = password.seed.substring(n, n + n + 1)
+            println(substr)
+            password.appendSeed(substr.reversed())
+            n++
+        }
+
+        return password.seed.substring(password.start, password.start + password.length)
+    }
+
+    override fun partTwo(lines: List<String>): String {
+        TODO("Not yet implemented")
+    }
+}
