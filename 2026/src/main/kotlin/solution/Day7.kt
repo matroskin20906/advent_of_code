@@ -1,5 +1,9 @@
 package org.example.solution
 
+import com.microsoft.z3.Context
+import com.microsoft.z3.RealExpr
+import com.microsoft.z3.Status
+
 class Day7: Solution {
     data class Location(val type: LocationType, val direction: Direction? = null, val vector: Vector? = null, val between: Between? = null) {
         init {
@@ -58,15 +62,88 @@ class Day7: Solution {
     override fun partOne(lines: List<String>) = findDirection("SHOVEL", map = parse(lines).toMutableMap()).toString()
 
     override fun partTwo(lines: List<String>): String {
-        val map = mutableMapOf<String, MutableList<Location>>()
-        for (line in lines) {
-            val value = parseLine(line)
-            if (!map.containsKey(value.first)) {
-                map[value.first] = mutableListOf()
-            }
-            map.getValue(value.first).add(value.second)
-        }
+        Context().use { ctx ->
+            val variables = mutableMapOf<String, RealExpr>()
+            val solver = ctx.mkSolver()
 
-        return map.getValue("VH").toString()
+            for (line in lines) {
+                val value = parseLine(line)
+                val xCoordVarName = "${value.first}_X"
+                val yCoordVarName = "${value.first}_Y"
+                if (!variables.contains(xCoordVarName)) {
+                    variables[xCoordVarName] = ctx.mkRealConst(xCoordVarName)
+                    variables[yCoordVarName] = ctx.mkRealConst(yCoordVarName)
+                }
+
+                val location = value.second
+                when (location.type) {
+                    LocationType.VECTOR -> {
+                        requireNotNull(location.vector)
+                        val xCoordVarVectorName = "${location.vector.from}_X"
+                        val yCoordVarVectorName = "${location.vector.from}_Y"
+                        if (!variables.contains(xCoordVarVectorName)) {
+                            variables[xCoordVarVectorName] = ctx.mkRealConst(xCoordVarVectorName)
+                            variables[yCoordVarVectorName] = ctx.mkRealConst(yCoordVarVectorName)
+                        }
+                        solver.add(
+                            ctx.mkEq(
+                                ctx.mkAdd(variables.getValue(xCoordVarVectorName), ctx.mkReal(location.vector.dx)),
+                                variables.getValue(xCoordVarName),
+                            )
+                        )
+                        solver.add(
+                            ctx.mkEq(
+                                ctx.mkAdd(variables.getValue(yCoordVarVectorName), ctx.mkReal(location.vector.dy)),
+                                variables.getValue(yCoordVarName),
+                            )
+                        )
+                    }
+                    LocationType.DIRECT -> {
+                        requireNotNull(location.direction)
+                        solver.add(ctx.mkEq(variables.getValue(xCoordVarName), ctx.mkReal(location.direction.x)))
+                        solver.add(ctx.mkEq(variables.getValue(yCoordVarName), ctx.mkReal(location.direction.y)))
+                    }
+                    LocationType.BETWEEN -> {
+                        requireNotNull(location.between)
+                        val xCoordVarNameBetween1 = "${location.between.from}_X"
+                        val yCoordVarNameBetween1 = "${location.between.from}_Y"
+                        if (!variables.contains(xCoordVarNameBetween1)) {
+                            variables[xCoordVarNameBetween1] = ctx.mkRealConst(xCoordVarNameBetween1)
+                            variables[yCoordVarNameBetween1] = ctx.mkRealConst(yCoordVarNameBetween1)
+                        }
+                        val xCoordVarNameBetween2 = "${location.between.to}_X"
+                        val yCoordVarNameBetween2 = "${location.between.to}_Y"
+                        if (!variables.contains(xCoordVarNameBetween2)) {
+                            variables[xCoordVarNameBetween2] = ctx.mkRealConst(xCoordVarNameBetween2)
+                            variables[yCoordVarNameBetween2] = ctx.mkRealConst(yCoordVarNameBetween2)
+                        }
+
+                        solver.add(
+                            ctx.mkEq(
+                                ctx.mkDiv(ctx.mkAdd(variables.getValue(xCoordVarNameBetween1), variables.getValue(xCoordVarNameBetween2)), ctx.mkReal("2")),
+                                variables.getValue(xCoordVarName),
+                            )
+                        )
+
+                        solver.add(
+                            ctx.mkEq(
+                                ctx.mkDiv(ctx.mkAdd(variables.getValue(yCoordVarNameBetween1), variables.getValue(yCoordVarNameBetween2)), ctx.mkReal("2")),
+                                variables.getValue(yCoordVarName),
+                            )
+                        )
+                    }
+                }
+
+            }
+
+            return when (solver.check()) {
+                Status.SATISFIABLE -> {
+                    val model = solver.model
+                    "${model.eval(variables.getValue("X_X"), true)}, ${model.eval(variables.getValue("X_Y"), true)}"
+                }
+                Status.UNSATISFIABLE -> "No solution"
+                Status.UNKNOWN -> "Z3 could not determine a result"
+            }
+        }
     }
 }
