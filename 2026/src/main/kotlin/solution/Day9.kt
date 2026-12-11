@@ -197,13 +197,162 @@ class Day9: Solution {
     override fun partOne(lines: List<String>) = firstFix(parse(lines)).second.toString()
 
     override fun partTwo(lines: List<String>): String {
-        var mainboard = parse(lines)
-        val firstFix = firstFix(mainboard)
-        val loopLength = mainboard.sumOf { it -> it.count { char -> char != '#' } }
+        val solved = solvePartTwo(lines)
+        var sum = 0L
 
-        mainboard = firstFix.first
-        var microseconds = firstFix.second
+        for (i in solved.indices) {
+            for (j in solved[i].indices) {
+                val char = solved[i][j]
+                if (char != '#' && char != '.') {
+                    sum += printTime(char, i, j)
+                }
+            }
+        }
 
-        return microseconds.toString()
+        return sum.toString()
+    }
+
+    private val pipeShapes = setOf('|', '-', 'F', '7', 'L', 'J')
+
+    private val di = intArrayOf(0, 0, -1, 1)
+    private val dj = intArrayOf(-1, 1, 0, 0)
+
+    private fun connects(char: Char, direction: Int): Boolean = when (direction) {
+        0 -> left(char)
+        1 -> right(char)
+        2 -> up(char)
+        3 -> down(char)
+        else -> false
+    }
+
+    private fun solvePartTwo(lines: List<String>): Array<Array<Char>> {
+        val board = parse(lines)
+        val height = board.size
+        val width = board[0].size
+
+        val initial = Array(height) { i ->
+            Array(width) { j ->
+                when (val char = board[i][j]) {
+                    '#' -> mutableSetOf('#')
+                    '.' -> pipeShapes.toMutableSet()
+                    else -> mutableSetOf(char)
+                }
+            }
+        }
+
+        fun propagate(candidates: Array<Array<MutableSet<Char>>>): Boolean {
+            var changed: Boolean
+
+            do {
+                changed = false
+
+                for (i in 0 until height) {
+                    for (j in 0 until width) {
+                        val current = candidates[i][j]
+                        val valid = current.filter { shape ->
+                            (0..3).all { direction ->
+                                val ni = i + di[direction]
+                                val nj = j + dj[direction]
+                                val hasNeighbor = ni in 0 until height && nj in 0 until width
+                                val pointsToNeighbor = connects(shape, direction)
+
+                                if (!hasNeighbor) {
+                                    !pointsToNeighbor
+                                } else {
+                                    candidates[ni][nj].any { neighbor ->
+                                        connects(neighbor, (direction xor 1)) == pointsToNeighbor
+                                    }
+                                }
+                            }
+                        }
+
+                        if (valid.isEmpty()) return false
+                        if (valid.size != current.size) {
+                            candidates[i][j] = valid.toMutableSet()
+                            changed = true
+                        }
+                    }
+                }
+            } while (changed)
+
+            return true
+        }
+
+        fun isOneLoop(candidates: Array<Array<MutableSet<Char>>>): Boolean {
+            val pipes = mutableSetOf<Pair<Int, Int>>()
+            for (i in 0 until height) {
+                for (j in 0 until width) {
+                    if (candidates[i][j].single() != '#') pipes.add(i to j)
+                }
+            }
+            if (pipes.isEmpty()) return false
+
+            val start = pipes.first()
+            val visited = mutableSetOf<Pair<Int, Int>>()
+            val stack = ArrayDeque<Pair<Int, Int>>()
+            stack.add(start)
+
+            while (stack.isNotEmpty()) {
+                val (i, j) = stack.removeLast()
+                if (!visited.add(i to j)) continue
+
+                for (direction in 0..3) {
+                    val ni = i + di[direction]
+                    val nj = j + dj[direction]
+                    if (ni !in 0 until height || nj !in 0 until width) continue
+                    if (connects(candidates[i][j].single(), direction)) {
+                        stack.add(ni to nj)
+                    }
+                }
+            }
+
+            return visited == pipes
+        }
+
+        fun search(input: Array<Array<MutableSet<Char>>>): Array<Array<MutableSet<Char>>>? {
+            val candidates = Array(height) { i ->
+                Array(width) { j -> input[i][j].toMutableSet() }
+            }
+
+            if (!propagate(candidates)) return null
+
+            var branchI = -1
+            var branchJ = -1
+            var smallest = Int.MAX_VALUE
+
+            for (i in 0 until height) {
+                for (j in 0 until width) {
+                    val size = candidates[i][j].size
+                    if (size in 2..<smallest) {
+                        smallest = size
+                        branchI = i
+                        branchJ = j
+                    }
+                }
+            }
+
+            if (branchI == -1) {
+                return if (isOneLoop(candidates)) candidates else null
+            }
+
+            for (shape in candidates[branchI][branchJ]) {
+                val next = Array(height) { i ->
+                    Array(width) { j -> candidates[i][j].toMutableSet() }
+                }
+                next[branchI][branchJ] = mutableSetOf(shape)
+
+                val result = search(next)
+                if (result != null) return result
+            }
+
+            return null
+        }
+
+        val solution = search(initial)
+            ?: error("No assignment forms one loop")
+
+        return Array(height) { i ->
+            Array(width) { j -> solution[i][j].single() }
+        }
     }
 }
