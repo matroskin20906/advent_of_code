@@ -1,7 +1,6 @@
 package org.example.solution
 
 import java.util.PriorityQueue
-import kotlin.math.sqrt
 
 class Day10: Solution {
     data class Point(val x: Int, val y: Int) {
